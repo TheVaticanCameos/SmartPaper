@@ -1,3 +1,13 @@
 reports/
 .vscode/
 __pycache__/
+
+# PDF cache (downloaded papers)
+pdf_cache/
+**/pdf_cache/
+
+# Extracted figures
+figures/
+**/figures/
+*_figures/
+**/*_figures/

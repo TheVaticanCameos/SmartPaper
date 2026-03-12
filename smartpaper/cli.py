@@ -111,6 +111,11 @@ def run(
         "-o",
         help="Output directory (overrides config)",
     ),
+    no_figures: bool = typer.Option(
+        False,
+        "--no-figures",
+        help="Disable figure extraction (text-only mode)",
+    ),
 ) -> None:
     """Run the full fetch → summarize → render pipeline"""
     config = load_config(config_path)
@@ -122,6 +127,8 @@ def run(
         config.search.max_results_per_keyword = max_results
     if output_dir is not None:
         config.output.directory = str(output_dir)
+    if no_figures:
+        config.figure.enabled = False
 
     # Validate
     errors = validate_config(config)
@@ -189,6 +196,18 @@ def config(
     out_table.add_row("Filename format", cfg.output.filename_format)
     out_table.add_row("Group by keyword", "Yes" if cfg.output.group_by_keyword else "No")
     console.print(out_table)
+    console.print()
+
+    # Figure Config
+    fig_table = Table(title="Figure Settings", show_header=True, header_style="bold cyan")
+    fig_table.add_column("Parameter", style="bold")
+    fig_table.add_column("Value")
+    fig_table.add_row("Enabled", "[green]Yes[/green]" if cfg.figure.enabled else "[yellow]No[/yellow]")
+    fig_table.add_row("Min width", str(cfg.figure.min_width))
+    fig_table.add_row("Min height", str(cfg.figure.min_height))
+    fig_table.add_row("Max figures", str(cfg.figure.max_figures))
+    fig_table.add_row("Figures dir", cfg.figure.figures_dir)
+    console.print(fig_table)
     console.print()
 
     # Schedule Config

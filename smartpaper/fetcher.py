@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 import arxiv
@@ -14,6 +16,27 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskPr
 from .config import AppConfig
 
 console = Console()
+
+
+@dataclass
+class FigureInfo:
+    """Metadata and file path for a single extracted figure."""
+
+    figure_id: str
+    page_number: int
+    file_path: str
+    caption: str = ""
+    width: int = 0
+    height: int = 0
+    explanation: str = ""
+
+    @property
+    def filename(self) -> str:
+        return Path(self.file_path).name if self.file_path else ""
+
+    @property
+    def relative_path(self) -> str:
+        return self.filename
 
 
 @dataclass
@@ -32,7 +55,17 @@ class PaperInfo:
     primary_category: str
     comment: Optional[str] = None
     journal_ref: Optional[str] = None
-    keyword: str = ""  # The search keyword that matched this paper
+    keyword: str = ""
+    pdf_path: str = ""
+    full_text: str = ""
+    figures: list[FigureInfo] = field(default_factory=list)
+    summary: str = ""
+
+    @property
+    def arxiv_id(self) -> str:
+        if "/abs/" in self.url:
+            return self.url.split("/abs/")[-1]
+        return self.url.rsplit("/", 1)[-1]
 
     @property
     def authors_str(self) -> str:
@@ -183,3 +216,54 @@ def _build_query(keyword: str, categories: list[str]) -> str:
         query_parts.append(f"({cat_expr})")
 
     return " AND ".join(query_parts)
+
+
+logger = logging.getLogger(__name__)
+
+
+def download_papers(
+    papers: list[PaperInfo],
+    download_dir: Path,
+) -> list[PaperInfo]:
+    """Download PDFs for a list of papers. Updates each paper's pdf_path in-place."""
+    download_dir.mkdir(parents=True, exist_ok=True)
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[bold blue]{task.description}"),
+        BarColumn(),
+        TaskProgressColumn(),
+        console=console,
+    ) as progress:
+        task = progress.add_task("Downloading PDFs...", total=len(papers))
+
+        for paper in papers:
+            short_title = paper.title[:50] + ("..." if len(paper.title) > 50 else "")
+            progress.update(task, description=f"Downloading: [cyan]{short_title}[/cyan]")
+
+            safe_id = paper.arxiv_id.replace("/", "_")
+            filename = f"{safe_id}.pdf"
+            filepath = download_dir / filename
+
+            if filepath.exists():
+                paper.pdf_path = str(filepath)
+                console.print(f"  [dim]⏭ {short_title} (cached)[/dim]")
+                progress.advance(task)
+                continue
+
+            try:
+                search = arxiv.Search(id_list=[paper.arxiv_id])
+                client = arxiv.Client(delay_seconds=3.0, num_retries=3)
+                result = next(client.results(search))
+                result.download_pdf(dirpath=str(download_dir), filename=filename)
+                paper.pdf_path = str(filepath)
+                console.print(f"  [green]✓[/green] {short_title}")
+            except Exception as e:
+                logger.warning("Failed to download %s: %s", paper.arxiv_id, e)
+                console.print(f"  [red]✗[/red] {short_title}: {e}")
+
+            progress.advance(task)
+
+    downloaded = sum(1 for p in papers if p.pdf_path)
+    console.print(f"\n  Downloaded [bold green]{downloaded}[/bold green] / {len(papers)} PDFs\n")
+    return papers

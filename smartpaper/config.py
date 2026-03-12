@@ -48,8 +48,19 @@ class OutputConfig:
     """Output configuration."""
 
     directory: str = str(DEFAULT_OUTPUT_DIR)
-    filename_format: str = "{date}"  # Output filename format
-    group_by_keyword: bool = False  # Whether to generate separate files per keyword
+    filename_format: str = "{date}"
+    group_by_keyword: bool = False
+
+
+@dataclass
+class FigureConfig:
+    """Figure extraction configuration."""
+
+    enabled: bool = True
+    min_width: int = 150
+    min_height: int = 150
+    max_figures: int = 2
+    figures_dir: str = "figures"
 
 
 @dataclass
@@ -67,6 +78,7 @@ class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     search: SearchConfig = field(default_factory=SearchConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
+    figure: FigureConfig = field(default_factory=FigureConfig)
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
 
 
@@ -138,6 +150,12 @@ def generate_default_config(path: Optional[Path] = None) -> Path:
 #
 # output.directory:       Output directory for Markdown files
 # output.group_by_keyword: Whether to generate separate files per keyword
+#
+# figure.enabled:     Enable figure extraction from PDFs
+# figure.min_width:   Minimum image width in pixels to keep
+# figure.min_height:  Minimum image height in pixels to keep
+# figure.max_figures: Maximum key figures to include per paper (1-2 recommended)
+# figure.figures_dir: Subdirectory name for saving extracted figures
 #
 # schedule.enabled:  Enable daily scheduled task
 # schedule.time:     Daily execution time (HH:MM format, 24-hour)
